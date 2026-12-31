@@ -9,9 +9,9 @@ import { PartyAudio } from './audio.js';
 // ---------------------------------------------------------------------------
 const ROUND = 50;
 const PEN_R = 0.6;
-const ACCEL = 15.5;
-const DASH_SPEED = 8.4;
-const MEGA_SPEED = 11.8;
+const ACCEL = 18.5;
+const DASH_SPEED = 8.8;
+const MEGA_SPEED = 12.2;
 const CRACK_WARN = 1.7;
 const SINK_DUR = 1.6;
 const SCHEDULE = [
@@ -50,6 +50,9 @@ const bigEl = $('bigCount');
 const startHint = $('startHint');
 const joyBase = $('joyBase');
 const joyKnob = $('joyKnob');
+const btnSlide = $('btnSlide');
+const slideFill = $('slideFill');
+const slideLbl = $('slideLbl');
 const youTag = $('youTag');
 const popLayer = $('popLayer');
 const resultEl = $('result');
@@ -239,19 +242,21 @@ let elapsed = 0;
 let floeR = RING_EDGES[RING_EDGES.length - 1];
 let popperIdx = 0;
 let shake = 0;
+let hitStop = 0;
 let fwTimer = 1.5;
 let lastBig = -1;
 let finaleKind = '';
 let winElapsed = 0;
 let resultShown = false;
 let toastT = 0;
+let youTagTimer = 0;
 const flashCol = new THREE.Color(0, 0, 0);
 const camPos = new THREE.Vector3(0, 18, 18);
 const camLook = new THREE.Vector3(0, 0, 0);
 const tmpV = new THREE.Vector3();
 const tmpV2 = new THREE.Vector3();
 const clock = new THREE.Clock();
-const AUTO = new URLSearchParams(location.search).has('autoplay');
+let autoActive = new URLSearchParams(location.search).has('autoplay');
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
@@ -259,14 +264,15 @@ function shuffle(a) {
 }
 
 function reset() {
-  roundT = 0; phaseT = 0; popperIdx = 0; shake = 0; fwTimer = 1.2; lastBig = -1; resultShown = false; toastT = 0;
+  roundT = 0; phaseT = 0; popperIdx = 0; shake = 0; hitStop = 0; fwTimer = 1.2; lastBig = -1; resultShown = false; toastT = 0; youTagTimer = 0;
   finaleKind = '';
   world.chunks.forEach((c) => {
-    c.state = 'solid'; c.crackAt = Infinity; c.sinkAt = Infinity;
+    c.state = 'solid'; c.crackAt = Infinity; c.sinkAt = Infinity; c.crack2 = false;
     c.group.visible = true;
     c.group.position.set(c.cx, 0, c.cz);
     c.group.rotation.set(0, 0, 0);
     c.ice.material = world.iceMat;
+    if (c.ring > 0 && c.snow) c.snow.material = world.snowMat;
     c.mat = null;
   });
   for (const s of SCHEDULE) {
@@ -277,8 +283,9 @@ function reset() {
     p.x = START[i][0]; p.z = START[i][1]; p.y = FLOOR_Y; p.vx = p.vz = p.vy = 0;
     p.face = p.faceT = Math.atan2(-p.x, -p.z);
     p.state = 'alive'; p.slide = 0; p.cd = 0; p.stun = 0; p.mega = false; p.megaDash = false;
+    p.squash = 0; p.flash = 0;
     p.ix = p.iz = 0; p.lastHitBy = -1; p.lastHitT = -99; p.celebrate = false; p.rank = 0; p.bonks = 0; p.kos = 0; p.waterT = 0;
-    p.ai.next = 0.35 + i * 0.12; p.ai.target = null; p.ai.evadeT = 0;
+    p.ai.next = 0.45 + i * 0.14; p.ai.target = null; p.ai.evadeT = 0;
     p.pg.root.visible = true;
     p.popIcon.visible = false;
     p.pg.root.rotation.set(0, p.face, 0);
@@ -289,6 +296,8 @@ function reset() {
   splashRings.forEach((s) => { s.t = 9; s.m.visible = false; });
   fx.clear();
   joyEnd();
+  btnSlide.classList.remove('show', 'cooling', 'mega');
+  slideLbl.textContent = 'SLIDE!';
   timerEl.textContent = fmtTime(ROUND);
   timerPill.classList.remove('hot');
   bigEl.className = 'big-count';
@@ -339,24 +348,19 @@ function popText(text, worldPos, color) {
 }
 
 // ---------------------------------------------------------------------------
-// Flow
+// Flow (Instant Play — Zero Input Lock!)
 // ---------------------------------------------------------------------------
-function beginIntro() {
+function beginPlayNow() {
   audio.ensure();
   reset();
-  phase = 'intro';
-  phaseT = 0;
-  startHint.classList.add('hidden');
-  showBig('READY?', 'ready');
-  audio.beep(false);
-}
-
-function beginPlay() {
   phase = 'playing';
+  phaseT = 0;
+  youTagTimer = 3.2;
+  startHint.classList.add('hidden');
+  btnSlide.classList.add('show');
   showBig('GO!', 'go');
   audio.go();
   audio.startMusic();
-  setTimeout(() => youTag.classList.add('hide'), 2600);
 }
 
 function startFinale(kind) {
@@ -370,6 +374,7 @@ function startFinale(kind) {
   audio.fanfare();
   showBig('HAPPY NEW YEAR!', 'ny');
   joyEnd();
+  btnSlide.classList.remove('show');
   const alive = penguins.filter((p) => p.state === 'alive');
   alive.forEach((p) => { p.celebrate = true; p.rank = 1; });
   // "2027" written by fireworks launched from every boat
@@ -436,6 +441,7 @@ function updateChunks(dt) {
       c.state = 'cracking';
       c.mat = world.iceMat.clone();
       c.ice.material = c.mat;
+      if (c.ring > 0 && c.snow) c.snow.material = world.crackSnowMat;
       audio.crack();
     }
     if (c.state === 'cracking') {
@@ -540,6 +546,8 @@ function enterWater(p) {
     if (phase === 'playing') {
       phase = 'over';
       phaseT = 0;
+      joyEnd();
+      btnSlide.classList.remove('show');
       audio.stopMusic();
     }
   } else {
@@ -561,7 +569,7 @@ function stepPenguin(p, dt) {
     p.vx += ix * ACCEL * dt;
     p.vz += iz * ACCEL * dt;
     const sp1 = Math.hypot(p.vx, p.vz);
-    const maxW = p.isPlayer ? 4.0 : 3.35;
+    const maxW = p.isPlayer ? 4.35 : 3.35;
     if (sp1 > maxW && sp1 > sp0) { const cap = Math.max(maxW, sp0); p.vx *= cap / sp1; p.vz *= cap / sp1; }
     const fr = p.slide > 0 ? 2.45 : il > 0.1 ? 2.75 : 2.05;
     const k = Math.exp(-fr * dt);
@@ -628,7 +636,10 @@ function collide() {
           vic.vx += nx * sgn * along * 0.22;
           vic.vz += nz * sgn * along * 0.22;
         }
-        vic.stun = atk.megaDash ? 0.8 : (vic.isPlayer ? 0.34 : 0.48);
+        vic.stun = atk.megaDash ? 0.8 : (vic.isPlayer ? 0.32 : 0.50);
+        vic.squash = 1.0;
+        vic.flash = 1.0;
+        atk.squash = 0.55;
         vic.slide = 0;
         vic.lastHitBy = atk.i;
         vic.lastHitT = roundT;
@@ -636,7 +647,8 @@ function collide() {
         if (atk.isPlayer) atk.bonks++;
         const power = atk.megaDash ? 1.4 : Math.min(1.2, along / 8);
         audio.bonk(power);
-        shake = Math.max(shake, atk.isPlayer || vic.isPlayer ? 0.35 * power : 0.12);
+        if (atk.isPlayer || vic.isPlayer || atk.megaDash) hitStop = Math.max(hitStop, atk.megaDash ? 0.06 : 0.038);
+        shake = Math.max(shake, atk.isPlayer || vic.isPlayer ? 0.38 * power : 0.14);
         const cols = [0xffe066, 0xffffff, atk.look.scarf];
         for (let k = 0; k < (atk.megaDash ? 46 : 22); k++) {
           const u = Math.random() * 2 - 1, an = Math.random() * TAU, r = Math.sqrt(1 - u * u);
@@ -732,9 +744,9 @@ function aiThink(p) {
 
 function updateAI(dt) {
   for (const p of penguins) {
-    if (p.isPlayer && !AUTO) continue;
+    if (p.isPlayer && !autoActive) continue;
     if (p.state !== 'alive') continue;
-    if (p.isPlayer && AUTO && !p.ai.cfg) p.ai.cfg = STYLES.hero;
+    if (p.isPlayer && autoActive && !p.ai.cfg) p.ai.cfg = STYLES.hero;
     if (p.ai.evadeT > 0) {
       p.ai.evadeT -= dt;
       p.ix = p.ai.ex; p.iz = p.ai.ez;
@@ -745,7 +757,7 @@ function updateAI(dt) {
 }
 
 // ---------------------------------------------------------------------------
-// Input
+// Input (Instant Floating Joystick + Dedicated SLIDE! Button + Aim-Assist + Keyboard)
 // ---------------------------------------------------------------------------
 const joy = { active: false, id: null, ox: 0, oy: 0, jx: 0, jy: 0, t0: 0, moved: false };
 const keys = new Set();
@@ -755,62 +767,117 @@ function joyEnd() {
   joyBase.classList.remove('show');
 }
 
+function getMoveDir() {
+  let dx = joy.jx, dz = joy.jy;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) dx -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) dx += 1;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) dz -= 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) dz += 1;
+  const l = Math.hypot(dx, dz);
+  if (l > 0.15) return [dx / l, dz / l];
+  return [Math.sin(player.face), Math.cos(player.face)];
+}
+
+function dashPlayer() {
+  if (phase === 'ready') beginPlayNow();
+  if (phase !== 'playing') return;
+  autoActive = false;
+  let [dx, dz] = getMoveDir();
+  // Subtle smart aim-assist (+/- 26 deg within 3.8m) so belly-slide bonks feel super crispy!
+  let best = null, bestDot = Math.cos(THREE.MathUtils.degToRad(26));
+  for (const o of penguins) {
+    if (o.isPlayer || o.state !== 'alive') continue;
+    const rx = o.x - player.x, rz = o.z - player.z;
+    const dist = Math.hypot(rx, rz);
+    if (dist > 0.5 && dist < 3.8) {
+      const dot = (rx / dist) * dx + (rz / dist) * dz;
+      if (dot > bestDot) { bestDot = dot; best = [rx / dist, rz / dist]; }
+    }
+  }
+  if (best) { dx = best[0]; dz = best[1]; }
+  dash(player, dx, dz);
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   audio.ensure();
-  if (phase === 'ready') { beginIntro(); return; }
+  if (phase === 'ready') {
+    beginPlayNow();
+    // Keep going into joystick setup right on this exact same pointerdown!
+  }
   if (phase !== 'playing') return;
   if (joy.active && e.pointerId !== joy.id) {
-    const l = Math.hypot(joy.jx, joy.jy);
-    dash(player, l > 0.2 ? joy.jx : 0, l > 0.2 ? joy.jy : 0);
+    dashPlayer();
     return;
   }
-  joy.active = true; joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.jx = joy.jy = 0; joy.t0 = performance.now(); joy.moved = false;
+  joy.active = true;
+  joy.id = e.pointerId;
+  joy.ox = e.clientX;
+  joy.oy = e.clientY;
+  joy.jx = joy.jy = 0;
+  joy.t0 = performance.now();
+  joy.moved = false;
   joyBase.style.left = `${e.clientX}px`;
   joyBase.style.top = `${e.clientY}px`;
   joyKnob.style.transform = 'translate(-50%, -50%)';
+  if (!autoActive) joyBase.classList.add('show');
+  try { canvas.setPointerCapture(e.pointerId); } catch {}
 });
+
 window.addEventListener('pointermove', (e) => {
   if (!joy.active || e.pointerId !== joy.id) return;
   const dx = e.clientX - joy.ox, dy = e.clientY - joy.oy;
   const d = Math.hypot(dx, dy);
-  if (d > 12 && !joy.moved) { joy.moved = true; joyBase.classList.add('show'); }
-  if (!joy.moved) return;
-  const maxR = 52;
-  const c = Math.min(maxR, d);
-  joy.jx = (dx / d) * Math.min(1, d / maxR);
-  joy.jy = (dy / d) * Math.min(1, d / maxR);
-  joyKnob.style.transform = `translate(calc(-50% + ${(dx / d) * c}px), calc(-50% + ${(dy / d) * c}px))`;
+  if (d > 5) {
+    if (d > 14) autoActive = false;
+    joy.moved = true;
+    joyBase.classList.add('show');
+    const maxR = 44;
+    const c = Math.min(maxR, d);
+    joy.jx = (dx / d) * Math.min(1, d / maxR);
+    joy.jy = (dy / d) * Math.min(1, d / maxR);
+    joyKnob.style.transform = `translate(calc(-50% + ${(dx / d) * c}px), calc(-50% + ${(dy / d) * c}px))`;
+  } else {
+    joy.jx = joy.jy = 0;
+    joyKnob.style.transform = 'translate(-50%, -50%)';
+  }
 });
+
 function onUp(e) {
   if (!joy.active || e.pointerId !== joy.id) return;
-  if (!joy.moved && performance.now() - joy.t0 < 280) dash(player, 0, 0);
+  if (!joy.moved && !autoActive && performance.now() - joy.t0 < 260) dashPlayer();
   joyEnd();
 }
 window.addEventListener('pointerup', onUp);
 window.addEventListener('pointercancel', onUp);
+
+btnSlide.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  audio.ensure();
+  dashPlayer();
+});
+
 window.addEventListener('keydown', (e) => {
   const k = e.code;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space'].includes(k)) e.preventDefault();
-  if (phase === 'ready' && (k === 'Space' || k === 'Enter')) { beginIntro(); return; }
-  if (k === 'Space' && !e.repeat) {
-    let dx = 0, dz = 0;
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) dx -= 1;
-    if (keys.has('KeyD') || keys.has('ArrowRight')) dx += 1;
-    if (keys.has('KeyW') || keys.has('ArrowUp')) dz -= 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) dz += 1;
-    dash(player, dx, dz);
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'].includes(k)) {
+    e.preventDefault();
+    autoActive = false;
+    if (phase === 'ready') beginPlayNow();
+  }
+  if ((k === 'Space' || k === 'ShiftLeft' || k === 'ShiftRight') && !e.repeat) {
+    dashPlayer();
   }
   keys.add(k);
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 
 btnSound.addEventListener('click', () => { audio.ensure(); btnSound.classList.toggle('muted', audio.toggleMute()); });
-btnRestart.addEventListener('click', () => { audio.ensure(); audio.stopMusic(); beginIntro(); });
-btnReplay.addEventListener('click', () => { audio.ensure(); audio.stopMusic(); beginIntro(); });
+btnRestart.addEventListener('click', () => { audio.ensure(); audio.stopMusic(); beginPlayNow(); });
+btnReplay.addEventListener('click', () => { audio.ensure(); audio.stopMusic(); beginPlayNow(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) audio.suspend(); else audio.resume(); });
 
 function playerInput() {
-  if (AUTO) return;
+  if (autoActive) return;
   let ix = joy.jx, iz = joy.jy;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) ix -= 1;
   if (keys.has('KeyD') || keys.has('ArrowRight')) ix += 1;
@@ -873,12 +940,24 @@ function updateCamera(dt) {
 
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, clock.getDelta());
-  elapsed += dt;
-  phaseT += dt;
+  const rawDt = Math.min(0.05, clock.getDelta());
+  elapsed += rawDt;
   audio.tick();
 
-  if (phase === 'intro' && phaseT > 1.0) beginPlay();
+  if (hitStop > 0) {
+    hitStop -= rawDt;
+    updateCamera(rawDt);
+    renderer.render(scene, camera);
+    return;
+  }
+  const dt = rawDt;
+  phaseT += dt;
+
+  if (youTagTimer > 0) {
+    youTagTimer -= dt;
+    if (youTagTimer <= 0) youTag.classList.add('hide');
+  }
+
   if (phase === 'playing') {
     roundT += dt;
     const left = ROUND - roundT;
@@ -977,20 +1056,33 @@ function frame() {
     while (df < -Math.PI) df += TAU;
     p.face += df * Math.min(1, dt * 12);
     p.pg.root.rotation.y = p.face + (p.state === 'falling' ? elapsed * 6 : 0);
-    posePenguin(p.pg, { state: p.state, speed: Math.hypot(p.vx, p.vz), slide: p.slide, stun: p.stun, celebrate: p.celebrate, seed: p.seed }, dt, elapsed);
+    p.squash = Math.max(0, (p.squash || 0) - dt * 5.5);
+    p.flash = Math.max(0, (p.flash || 0) - dt * 6.5);
+    posePenguin(p.pg, { state: p.state, speed: Math.hypot(p.vx, p.vz), slide: p.slide, stun: p.stun, celebrate: p.celebrate, seed: p.seed, squash: p.squash, flash: p.flash }, dt, elapsed);
     p.ring.visible = p.state === 'alive';
     const u = p.ring.material.uniforms;
-    if (p.isPlayer) u.uP.value = p.cd > 0 ? 1 - p.cd / 0.9 : 1;
+    if (p.isPlayer) u.uP.value = p.cd > 0 ? 1 - p.cd / 0.85 : 1;
+    const nearEdge = p.state === 'alive' && Math.hypot(p.x, p.z) > floeR - 1.05;
     if (p.mega) u.uC.value.setHSL((elapsed * 1.5) % 1, 0.9, 0.62);
+    else if (nearEdge && Math.sin(elapsed * 16) > 0) u.uC.value.setHex(0xff3b5c);
     else u.uC.value.setHex(p.look.ring);
     if (p.arrow) { p.arrow.position.y = 1.95 + Math.sin(elapsed * 5) * 0.08; p.arrow.visible = p.state === 'alive'; }
     if (p.popIcon.visible) p.popIcon.rotation.y = elapsed * 3;
-    if (p.state === 'alive' && p.slide > 0 && Math.random() < 0.6) {
-      fx.c.setHex(0xdff3ff);
-      fx.sparks.spawn(p.x + (Math.random() - 0.5) * 0.4, FLOOR_Y + 0.05, p.z + (Math.random() - 0.5) * 0.4, -p.vx * 0.12 + (Math.random() - 0.5), 0.8 + Math.random(), -p.vz * 0.12 + (Math.random() - 0.5), fx.c, 0.09, 0.45, 2, 3, 0);
+    if (p.state === 'alive' && p.slide > 0 && Math.random() < 0.72) {
+      fx.c.setHex(p.megaDash ? 0xff8fd1 : (p.isPlayer ? 0xffe484 : 0xdff3ff));
+      fx.sparks.spawn(p.x + (Math.random() - 0.5) * 0.4, FLOOR_Y + 0.05, p.z + (Math.random() - 0.5) * 0.4, -p.vx * 0.14 + (Math.random() - 0.5), 0.9 + Math.random(), -p.vz * 0.14 + (Math.random() - 0.5), fx.c, p.isPlayer ? 0.11 : 0.09, 0.48, 2, 3, 0);
     }
     if (p.state === 'water' && p.waterT > 3.5) p.pg.root.visible = Math.sin(elapsed * 2 + p.seed) > -2;
   });
+
+  // Sync bottom-right SLIDE! button cooldown & MEGA state
+  if (phase === 'playing' && player.state === 'alive') {
+    const readyPct = player.cd > 0 ? Math.max(0, 1 - player.cd / 0.85) : 1;
+    slideFill.style.transform = `scaleY(${readyPct.toFixed(2)})`;
+    btnSlide.classList.toggle('cooling', player.cd > 0);
+    btnSlide.classList.toggle('mega', player.mega);
+    slideLbl.textContent = player.mega ? 'MEGA!' : 'SLIDE!';
+  }
 
   for (const s of splashRings) {
     if (s.t > 0.9) { s.m.visible = false; continue; }
@@ -1017,5 +1109,4 @@ function frame() {
 }
 
 reset();
-if (AUTO) { /* autoplay still waits for the first tap so audio can unlock */ }
 frame();
