@@ -44,7 +44,8 @@ export function createPenguin(look) {
   body.position.y = 0.66;
   tilt.add(body);
 
-  const torso = m(new THREE.SphereGeometry(0.52, 28, 20), bodyMat);
+  const myBodyMat = bodyMat.clone();
+  const torso = m(new THREE.SphereGeometry(0.52, 28, 20), myBodyMat);
   torso.scale.set(1, 1.16, 0.96);
   torso.castShadow = true;
   const belly = m(new THREE.SphereGeometry(0.46, 24, 18), bellyMat, 0, -0.07, 0.2);
@@ -73,7 +74,7 @@ export function createPenguin(look) {
   flipL.position.set(-0.47, 0.12, 0);
   flipR.position.set(0.47, 0.12, 0);
   for (const [f, s] of [[flipL, -1], [flipR, 1]]) {
-    const w = m(new THREE.SphereGeometry(0.28, 14, 10), bodyMat, s * 0.04, -0.2, 0);
+    const w = m(new THREE.SphereGeometry(0.28, 14, 10), myBodyMat, s * 0.04, -0.2, 0);
     w.scale.set(0.24, 0.78, 0.46);
     w.castShadow = true;
     f.add(w);
@@ -116,12 +117,12 @@ export function createPenguin(look) {
   dizzy.visible = false;
   root.add(dizzy);
 
-  return { root, tilt, body, flipL, flipR, footL, footR, hat, dizzy, scarfTail };
+  return { root, tilt, body, flipL, flipR, footL, footR, hat, dizzy, scarfTail, myBodyMat };
 }
 
-// s: { state, speed, slide, stun, celebrate, seed, splashT }
+// s: { state, speed, slide, stun, celebrate, seed, squash, flash }
 export function posePenguin(pg, s, dt, t) {
-  const { tilt, body, flipL, flipR, footL, footR, dizzy, scarfTail, hat } = pg;
+  const { tilt, body, flipL, flipR, footL, footR, dizzy, scarfTail, hat, myBodyMat } = pg;
   const ph = t * 13 + s.seed;
   let slideAmt = 0, waddle = 0, flap = 0.25, bodyY = 0.66, wobble = 0, flapFast = false;
   if (s.state === 'alive') {
@@ -137,6 +138,13 @@ export function posePenguin(pg, s, dt, t) {
   }
   body.userData.slide = (body.userData.slide || 0) + (slideAmt - (body.userData.slide || 0)) * Math.min(1, dt * 16);
   const sl = body.userData.slide;
+  const sq = s.squash || 0;
+  body.scale.set(1 + sq * 0.22 - sl * 0.08, 1 - sq * 0.18 + sl * 0.16, 1 + sq * 0.22 - sl * 0.04);
+  if (myBodyMat) {
+    const fl = s.flash || 0;
+    myBodyMat.emissive.setRGB(0.05 + fl * 0.9, 0.06 + fl * 0.85, 0.19 + fl * 0.8);
+    myBodyMat.emissiveIntensity = 0.4 + fl * 1.4;
+  }
   body.rotation.x = sl * 1.32;
   body.position.y = bodyY - sl * 0.25 + Math.abs(Math.sin(ph)) * 0.08 * waddle + Math.sin(t * 2.2 + s.seed) * 0.012;
   body.position.z = sl * -0.1;
