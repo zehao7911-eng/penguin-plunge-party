@@ -378,6 +378,82 @@ html, body {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
 }
 
+/* ---------------- Tactile Bottom-Right SLIDE! Button ---------------- */
+.slide-btn {
+  position: fixed;
+  right: calc(18px + env(safe-area-inset-right, 0px));
+  bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  z-index: 12;
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  border: 3.5px solid var(--ink);
+  background: linear-gradient(180deg, #ffe26a 0%, #f5981c 100%);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 18px;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: 0 0 0 3px rgba(255, 210, 87, 0.55), 0 6px 0 #0b0828, 0 12px 24px rgba(0, 0, 0, 0.45), inset 0 5px 0 rgba(255, 255, 255, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.8);
+  transition: opacity 0.2s, transform 0.16s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.slide-btn.show {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.slide-btn:active {
+  transform: translateY(3px) scale(0.92);
+}
+
+.slide-btn.cooling {
+  filter: saturate(0.45) brightness(0.8);
+}
+
+.slide-btn.mega {
+  background: linear-gradient(180deg, #ff8fd1 0%, #ff2e7a 100%);
+  color: #ffffff;
+  border-color: var(--gold);
+  box-shadow: 0 0 22px rgba(255, 92, 160, 0.9), 0 6px 0 #0b0828, inset 0 5px 0 rgba(255, 255, 255, 0.4);
+  animation: megaPulse 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes megaPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.1); }
+}
+
+.slide-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.22);
+  transform-origin: bottom;
+  pointer-events: none;
+}
+
+.slide-lbl {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 1.5px 0 rgba(255, 255, 255, 0.4);
+}
+
+.slide-btn.mega .slide-lbl {
+  text-shadow: 0 2px 0 #6e0e38;
+}
+
 /* ---------------- Start Hint ---------------- */
 .start-hint {
   position: fixed;
@@ -609,6 +685,7 @@ html, body {
   .timer-pill { min-width: 66px; padding: 4px 9px 5px; }
   .timer-pill .t-val { font-size: 18px; }
   .round-btn { width: 34px; height: 34px; }
+  .slide-btn { width: 68px; height: 68px; font-size: 16px; right: 14px; bottom: 20px; }
   .hpill { font-size: 13.5px; padding: 7px 11px 8px; }
   .hint-sub { font-size: 10.5px; }
 }
