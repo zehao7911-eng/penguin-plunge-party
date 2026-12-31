@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#100f36" />
+  <title>Penguin Plunge Party 2027 — Iceberg Bumper Showdown</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <canvas id="stage" aria-label="Penguin Plunge Party 2027 3D Iceberg Party Game"></canvas>
+
+  <header class="hud">
+    <div id="badges" class="badges" aria-label="Penguins on the iceberg"></div>
+
+    <div id="timerPill" class="timer-pill">
+      <span class="t-lbl">2027 IN</span>
+      <span id="timer" class="t-val">0:50</span>
+    </div>
+
+    <div class="btns">
+      <button id="btnSound" class="round-btn" type="button" aria-label="Toggle sound" title="Sound">
+        <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="w1" d="M15.5 8.5a5 5 0 0 1 0 7"/><path class="w2" d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      </button>
+      <button id="btnRestart" class="round-btn" type="button" aria-label="Restart" title="Restart">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+  <div id="bigCount" class="big-count" aria-live="polite"></div>
+  <div id="youTag" class="you-tag">YOU</div>
+  <div id="popLayer" class="pop-layer" aria-hidden="true"></div>
+
+  <div id="joyBase" class="joy-base">
+    <div id="joyKnob" class="joy-knob"></div>
+  </div>
+
+  <div id="startHint" class="start-hint">
+    <div class="hint-pills">
+      <span class="hpill">DRAG to Waddle</span>
+      <span class="hpill gold">TAP to Belly-Slide!</span>
+    </div>
+    <div class="hint-sub">Bonk rivals off the shrinking iceberg · Tap anywhere to play</div>
+  </div>
+
+  <section id="result" class="result" aria-live="assertive">
+    <div class="res-wrap">
+      <svg class="mascot" viewBox="0 0 160 122" aria-hidden="true">
+        <!-- Party Hat -->
+        <path d="M80 6 L104 46 L56 46 Z" fill="#ffd257" stroke="#1d1240" stroke-width="4" stroke-linejoin="round"/>
+        <path d="M68 26 L92 26 M62 37 L98 37" stroke="#ff3b5c" stroke-width="5.5" stroke-linecap="round"/>
+        <circle cx="80" cy="7" r="7.5" fill="#ffffff" stroke="#1d1240" stroke-width="3.5"/>
+        <!-- Plump Penguin Head -->
+        <ellipse cx="80" cy="82" rx="44" ry="38" fill="#252c4a" stroke="#1d1240" stroke-width="4.5"/>
+        <ellipse cx="80" cy="86" rx="31" ry="26" fill="#fffcf4"/>
+        <!-- Happy Eyes & Rosy Cheeks -->
+        <path d="M60 79 q5 -8 10 0" fill="none" stroke="#1d1240" stroke-width="4.2" stroke-linecap="round"/>
+        <path d="M90 79 q5 -8 10 0" fill="none" stroke="#1d1240" stroke-width="4.2" stroke-linecap="round"/>
+        <circle cx="56" cy="89" r="5" fill="#ff8fb8" opacity="0.85"/>
+        <circle cx="104" cy="89" r="5" fill="#ff8fb8" opacity="0.85"/>
+        <!-- Cute Orange Beak -->
+        <path d="M72 88 L88 88 L80 99 Z" fill="#ffa12b" stroke="#1d1240" stroke-width="3" stroke-linejoin="round"/>
+        <!-- Red Scarf Strip -->
+        <rect x="40" y="104" width="80" height="15" rx="7.5" fill="#ff3b5c" stroke="#1d1240" stroke-width="3.5"/>
+      </svg>
+
+      <div class="res-card">
+        <div id="resPlace" class="res-place p1">1ST</div>
+        <h2 id="resTitle" class="res-title">LAST PENGUIN STANDING!</h2>
+        <p id="resSub" class="res-sub">You rang in 2027 as king of the iceberg!</p>
+
+        <div class="res-grid">
+          <div class="cell"><span id="resBonks" class="num">0</span><span class="lbl">BONKS</span></div>
+          <div class="cell"><span id="resKOs" class="num">0</span><span class="lbl">SPLASH KOs</span></div>
+          <div class="cell"><span id="resTime" class="num">50s</span><span class="lbl">SURVIVED</span></div>
+        </div>
+      </div>
+
+      <button id="btnReplay" class="replay" type="button">
+        <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        PLAY AGAIN
+      </button>
+    </div>
+  </section>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
