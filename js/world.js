@@ -90,6 +90,38 @@ function makeCenterTexture() {
   return t;
 }
 
+function makeCrackTexture() {
+  const t = canvasTex(256, 256, (ctx) => {
+    ctx.fillStyle = '#ffe2ea';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = '#ff3868';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const bolts = [
+      [[20, 30], [92, 84], [128, 130], [210, 224]],
+      [[232, 42], [156, 108], [128, 130], [46, 214]],
+      [[128, 16], [116, 78], [128, 130], [148, 240]],
+      [[16, 144], [86, 126], [128, 130], [238, 148]],
+    ];
+    for (const pts of bolts) {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    for (const pts of bolts) {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(0.35, 0.35);
+  return t;
+}
+
 function sectorShape(r0, r1, a0, a1, gap, jag, rand) {
   const shape = new THREE.Shape();
   const pts = [];
@@ -294,6 +326,13 @@ export function createWorld(scene) {
     emissive: 0x0d4f86, emissiveIntensity: 0.45, flatShading: true,
   });
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xf2f8ff, roughness: 0.75, emissive: 0x1b2c5c, emissiveIntensity: 0.3 });
+  const crackSnowMat = new THREE.MeshStandardMaterial({
+    map: makeCrackTexture(),
+    color: 0xffd2df,
+    roughness: 0.65,
+    emissive: 0xff2858,
+    emissiveIntensity: 0.45,
+  });
   const centerMat = snowMat.clone();
   centerMat.map = makeCenterTexture();
   centerMat.color.set(0xffffff);
@@ -374,7 +413,7 @@ export function createWorld(scene) {
           }
         }
       }
-      const chunk = { ring: k, idx: s, r0, r1, a0, a1, cx, cz, group: g, ice, state: 'solid', crackAt: Infinity, sinkAt: Infinity, mat: null, tiltAxis: new THREE.Vector3(-Math.sin(am), 0, Math.cos(am)) };
+      const chunk = { ring: k, idx: s, r0, r1, a0, a1, cx, cz, group: g, ice, snow, state: 'solid', crackAt: Infinity, sinkAt: Infinity, mat: null, tiltAxis: new THREE.Vector3(-Math.sin(am), 0, Math.cos(am)) };
       ring.push(chunk);
       chunks.push(chunk);
     }
@@ -412,6 +451,27 @@ export function createWorld(scene) {
     m.add(top);
     chunks.mini = chunks.mini || [];
     chunks.mini.push(m);
+  }
+
+  // ---- floating warm sea lanterns drifting around the outer bay ----------------
+  const lanterns = [];
+  const lanternBodyMat = new THREE.MeshStandardMaterial({ color: 0xffe494, emissive: 0xffa832, emissiveIntensity: 1.2, roughness: 0.3 });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU + 0.18;
+    const dist = 8.4 + (i % 3) * 1.45;
+    const lg = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.24, 6), lanternBodyMat);
+    box.position.y = 0.14;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.05, 8), poleMat);
+    base.position.y = 0.02;
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffc858, transparent: true, opacity: 0.65, depthWrite: false, blending: THREE.AdditiveBlending }));
+    glow.position.y = 0.18;
+    glow.scale.set(1.2, 1.2, 1);
+    lg.add(base, box, glow);
+    lg.position.set(Math.cos(a) * dist, SEA_Y, Math.sin(a) * dist);
+    lg.userData.phase = i * 1.7;
+    scene.add(lg);
+    lanterns.push(lg);
   }
 
   // ---- fireworks boats ----------------------------------------------------------
@@ -510,6 +570,11 @@ export function createWorld(scene) {
       b.position.y = SEA_Y + Math.sin(t * 1.3 + ph) * 0.08;
       b.rotation.z = Math.sin(t * 1.1 + ph) * 0.06;
     });
+    lanterns.forEach((l) => {
+      const ph = l.userData.phase;
+      l.position.y = SEA_Y + Math.sin(t * 1.7 + ph) * 0.06;
+      l.rotation.y += dt * 0.4;
+    });
     (chunks.mini || []).forEach((m) => {
       m.position.y = SEA_Y - 0.12 + Math.sin(t * 1.2 + m.userData.phase) * 0.06;
       m.rotation.y += dt * 0.02;
@@ -517,6 +582,6 @@ export function createWorld(scene) {
   }
 
   return {
-    floe, chunks, byRing, chunkAt, iceMat, seaMat, starMat, flakeMat, boats, glowTex, ringTex, updateAmbient, key,
+    floe, chunks, byRing, chunkAt, iceMat, snowMat, crackSnowMat, seaMat, starMat, flakeMat, boats, glowTex, ringTex, updateAmbient, key,
   };
 }
